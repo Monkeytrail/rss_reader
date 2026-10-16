@@ -19,12 +19,6 @@ const buildTimeLabel = buildDate.toLocaleString('nl-NL', {
   const btn = document.getElementById('refresh-btn')!;
 
   btn.addEventListener('click', async () => {
-    const confirmed = confirm(
-      'This triggers a rebuild. New articles will appear in ~1-2 minutes. Continue?'
-    );
-
-    if (!confirmed) return;
-
     btn.classList.add('loading');
     btn.setAttribute('disabled', 'true');
 
