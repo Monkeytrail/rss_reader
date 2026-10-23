@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 import Parser from 'rss-parser';
 import { calculateReadingTime } from './utils';
 import { CHROME_UA, fetchWithRetry, mapWithConcurrency } from './httpRetry';
+import { expandHeyDesignerArticles, isHeyDesignerFeed } from './heydesigner';
 
 const FEED_CONCURRENCY = 6;
 const SHORTS_CONCURRENCY = 3;
@@ -255,6 +256,10 @@ export async function fetchAllFeeds(): Promise<Article[]> {
             thumbnail,
             videoId,
           });
+        }
+
+        if (isHeyDesignerFeed(feed.url)) {
+          return expandHeyDesignerArticles(feedArticles);
         }
 
         return feedArticles;
