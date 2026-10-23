@@ -1,12 +1,15 @@
 import type { Context } from "@netlify/functions";
 import { jsonResponse } from '../../src/lib/httpResponse';
+import { getIdentityUser, unauthorizedResponse } from '../../src/lib/auth';
 
 export default async (req: Request, context: Context) => {
+  if (!(await getIdentityUser(req))) return unauthorizedResponse();
+
   const url = new URL(req.url);
   const youtubeUrl = url.searchParams.get("url");
 
-  if (!youtubeUrl) {
-    return jsonResponse({ error: "Missing url parameter" }, 400);
+  if (!youtubeUrl || !isYouTubeUrl(youtubeUrl)) {
+    return jsonResponse({ error: "Missing or non-YouTube url parameter" }, 400);
   }
 
   try {
@@ -31,3 +34,12 @@ export default async (req: Request, context: Context) => {
     return jsonResponse({ error: "Failed to fetch YouTube page" }, 500);
   }
 };
+
+function isYouTubeUrl(value: string): boolean {
+  try {
+    const { protocol, hostname } = new URL(value);
+    return (protocol === "https:" || protocol === "http:") && (hostname === "youtube.com" || hostname.endsWith(".youtube.com"));
+  } catch {
+    return false;
+  }
+}

@@ -1,10 +1,13 @@
 import type { Context } from '@netlify/functions';
 import { getDb, initSchema } from '../../src/lib/discovery/db';
 import { jsonResponse } from '../../src/lib/httpResponse';
+import { getIdentityUser, unauthorizedResponse } from '../../src/lib/auth';
 
-const CACHE_HEADERS = { 'Cache-Control': 'public, max-age=300' };
+const CACHE_HEADERS = { 'Cache-Control': 'private, max-age=300' };
 
-export default async (_req: Request, _context: Context) => {
+export default async (req: Request, _context: Context) => {
+  if (!(await getIdentityUser(req))) return unauthorizedResponse();
+
   try {
     await initSchema();
     const db = getDb();

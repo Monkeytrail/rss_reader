@@ -1,12 +1,12 @@
 ---
-import { getCategories } from '../lib/feeds';
+import { getNonEmptyCategories } from '../lib/feeds';
 
 interface Props {
   activeSlug?: string;
 }
 
 const { activeSlug } = Astro.props;
-const categories = await getCategories();
+const categories = await getNonEmptyCategories();
 const youtube = categories.find(cat => cat.slug === 'youtube');
 const navCategories = categories.filter(cat => cat.slug !== 'youtube');
 ---

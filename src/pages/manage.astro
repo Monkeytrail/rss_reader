@@ -157,6 +157,7 @@ function formatLastSeen(date: Date | null): string {
 </Layout>
 
 <script>
+  import { authFetch } from '../lib/authFetch';
   import { toFeedSlug } from '../lib/utils';
 
   // --- Hide feed (move to hidden) ---
@@ -167,7 +168,7 @@ function formatLastSeen(date: Date | null): string {
       if (feedItem) feedItem.style.opacity = '0.3';
 
       try {
-        await fetch('/.netlify/functions/manage-feed', {
+        await authFetch('/.netlify/functions/manage-feed', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ url, hidden: true }),
@@ -187,7 +188,7 @@ function formatLastSeen(date: Date | null): string {
       if (feedItem) feedItem.style.opacity = '0.3';
 
       try {
-        await fetch('/.netlify/functions/manage-feed', {
+        await authFetch('/.netlify/functions/manage-feed', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ url, hidden: false }),
@@ -214,7 +215,7 @@ function formatLastSeen(date: Date | null): string {
       let fallbackTitle = url;
       try { fallbackTitle = new URL(url).hostname; } catch { /* keep raw url */ }
       try {
-        const response = await fetch(
+        const response = await authFetch(
           `/.netlify/functions/fetch-feed-info?url=${encodeURIComponent(url)}`,
         );
         if (response.ok) {
@@ -233,7 +234,7 @@ function formatLastSeen(date: Date | null): string {
     submitBtn.textContent = 'Adding...';
 
     try {
-      const response = await fetch('/.netlify/functions/manage-feed', {
+      const response = await authFetch('/.netlify/functions/manage-feed', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -346,7 +347,7 @@ ${outlines}
       btn.textContent = 'Importing...';
 
       try {
-        const response = await fetch('/.netlify/functions/import-opml', {
+        const response = await authFetch('/.netlify/functions/import-opml', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(feeds),
@@ -364,7 +365,7 @@ ${outlines}
   // --- Feed Health Dashboard ---
   async function loadFeedHealth() {
     try {
-      const response = await fetch('/.netlify/functions/get-feed-health');
+      const response = await authFetch('/.netlify/functions/get-feed-health');
       if (!response.ok) throw new Error('Failed');
 
       const healthData: Record<string, { status: string; errorMessage: string | null }[]> = await response.json();

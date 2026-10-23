@@ -5,11 +5,11 @@ import CategoryNav from '../../components/CategoryNav.astro';
 import ArticleCard from '../../components/ArticleCard.astro';
 import VideoCard from '../../components/VideoCard.astro';
 import LoadMoreDays from '../../components/LoadMoreDays.astro';
-import { fetchAllFeeds, getCategories } from '../../lib/feeds';
+import { fetchAllFeeds, getNonEmptyCategories } from '../../lib/feeds';
 import { groupByDay } from '../../lib/utils';
 
 export async function getStaticPaths() {
-  const categories = await getCategories();
+  const categories = await getNonEmptyCategories();
   return categories.map((cat) => ({
     params: { slug: cat.slug },
     props: { categoryName: cat.name },

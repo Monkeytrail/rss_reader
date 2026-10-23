@@ -1,14 +1,21 @@
 import type { Context } from '@netlify/functions';
 import { Readability } from '@mozilla/readability';
 import { JSDOM } from 'jsdom';
+import createDOMPurify from 'dompurify';
 import { errorMessage, jsonResponse } from '../../src/lib/httpResponse';
+import { getIdentityUser, isHttpUrl, unauthorizedResponse } from '../../src/lib/auth';
+import { createArticleSanitizer } from '../../src/lib/sanitizeHtml';
+
+const sanitizeHtml = createArticleSanitizer(createDOMPurify(new JSDOM('').window));
 
 export default async (req: Request, _context: Context) => {
+  if (!(await getIdentityUser(req))) return unauthorizedResponse();
+
   const url = new URL(req.url);
   const articleUrl = url.searchParams.get('url');
 
-  if (!articleUrl) {
-    return jsonResponse({ error: 'Missing url parameter' }, 400);
+  if (!articleUrl || !isHttpUrl(articleUrl)) {
+    return jsonResponse({ error: 'Missing or invalid url parameter' }, 400);
   }
 
   try {
@@ -51,36 +58,9 @@ export default async (req: Request, _context: Context) => {
         originalUrl: articleUrl,
       },
       200,
-      { 'Cache-Control': 'public, max-age=3600' },
+      { 'Cache-Control': 'private, max-age=3600' },
     );
   } catch (error) {
     return jsonResponse({ error: 'Failed to extract article', message: errorMessage(error) }, 500);
   }
 };
-
-function sanitizeHtml(html: string): string {
-  const dom = new JSDOM(html);
-  const document = dom.window.document;
-
-  document
-    .querySelectorAll('script, iframe, object, embed, form, input, button, style')
-    .forEach((el) => el.remove());
-
-  document.querySelectorAll('*').forEach((el) => {
-    Array.from(el.attributes).forEach((attr) => {
-      if (
-        attr.name.startsWith('on') ||
-        (attr.name === 'href' && attr.value.startsWith('javascript:'))
-      ) {
-        el.removeAttribute(attr.name);
-      }
-    });
-  });
-
-  document.querySelectorAll('a').forEach((link) => {
-    link.setAttribute('target', '_blank');
-    link.setAttribute('rel', 'noopener noreferrer');
-  });
-
-  return document.body.innerHTML;
-}

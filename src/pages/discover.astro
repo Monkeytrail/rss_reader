@@ -197,6 +197,7 @@ import Header from '../components/Header.astro';
 </style>
 
 <script>
+  import { authFetch } from '../lib/authFetch';
   import { escapeHtml, toFeedSlug } from '../lib/utils';
 
   interface Suggestion {
@@ -218,7 +219,7 @@ import Header from '../components/Header.astro';
 
   async function loadSuggestions() {
     try {
-      const response = await fetch('/.netlify/functions/get-suggestions');
+      const response = await authFetch('/.netlify/functions/get-suggestions');
       if (!response.ok) throw new Error('Fetch failed');
 
       const suggestions: Suggestion[] = await response.json();
@@ -285,7 +286,7 @@ import Header from '../components/Header.astro';
         btn.textContent = 'Subscribing...';
 
         try {
-          const response = await fetch('/.netlify/functions/subscribe-feed', {
+          const response = await authFetch('/.netlify/functions/subscribe-feed', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -325,7 +326,7 @@ import Header from '../components/Header.astro';
         const item = btn.closest('.suggestion-item') as HTMLElement;
 
         try {
-          const response = await fetch('/.netlify/functions/dismiss-feed', {
+          const response = await authFetch('/.netlify/functions/dismiss-feed', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ domain_id: domainId }),

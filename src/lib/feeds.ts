@@ -383,6 +383,13 @@ export async function getCategories() {
   });
 }
 
+// Categories that have at least one article in this build; used for nav and category pages.
+export async function getNonEmptyCategories() {
+  const [categories, articles] = await Promise.all([getCategories(), fetchAllFeeds()]);
+  const slugsWithArticles = new Set(articles.map((a) => a.categorySlug));
+  return categories.filter((cat) => slugsWithArticles.has(cat.slug));
+}
+
 const QUIET_THRESHOLD_DAYS = 28;
 
 export async function getFeedMetadata(): Promise<FeedMeta[]> {

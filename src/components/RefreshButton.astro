@@ -16,6 +16,7 @@ const buildTimeLabel = buildDate.toLocaleString('nl-NL', {
 </div>
 
 <script>
+  import { authFetch } from '../lib/authFetch';
   const btn = document.getElementById('refresh-btn')!;
 
   btn.addEventListener('click', async () => {
@@ -23,7 +24,7 @@ const buildTimeLabel = buildDate.toLocaleString('nl-NL', {
     btn.setAttribute('disabled', 'true');
 
     try {
-      const response = await fetch('/.netlify/functions/trigger-rebuild', {
+      const response = await authFetch('/.netlify/functions/trigger-rebuild', {
         method: 'POST',
       });
 

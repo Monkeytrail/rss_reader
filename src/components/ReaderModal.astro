@@ -29,6 +29,11 @@
 </div>
 
 <script>
+  import DOMPurify from 'dompurify';
+  import { authFetch } from '../lib/authFetch';
+  import { createArticleSanitizer } from '../lib/sanitizeHtml';
+
+  const sanitizeArticleHtml = createArticleSanitizer(DOMPurify);
   const modal = document.getElementById('reader-modal');
   const loading = document.getElementById('reader-loading');
   const cancelBtn = document.getElementById('reader-cancel');
@@ -70,29 +75,11 @@
       await openReader(url, rssHtml, title);
     });
 
-    function sanitizeClientSide(html: string): string {
-      const div = document.createElement('div');
-      div.innerHTML = html;
-      div.querySelectorAll('script, iframe, object, embed, form, input, button, style').forEach((el) => el.remove());
-      div.querySelectorAll('*').forEach((el) => {
-        Array.from(el.attributes).forEach((attr) => {
-          if (attr.name.startsWith('on') || (attr.name === 'href' && attr.value.startsWith('javascript:'))) {
-            el.removeAttribute(attr.name);
-          }
-        });
-      });
-      div.querySelectorAll('a').forEach((link) => {
-        link.setAttribute('target', '_blank');
-        link.setAttribute('rel', 'noopener noreferrer');
-      });
-      return div.innerHTML;
-    }
-
     function displayRssContent(title: string, rawHtml: string, url: string) {
       document.getElementById('reader-title')!.textContent = title;
       document.getElementById('reader-byline')!.textContent = '';
       document.getElementById('reader-time')!.textContent = '';
-      document.getElementById('reader-body')!.innerHTML = sanitizeClientSide(rawHtml);
+      document.getElementById('reader-body')!.innerHTML = sanitizeArticleHtml(rawHtml);
       (document.getElementById('reader-original') as HTMLAnchorElement).href = url;
       modal.hidden = false;
       document.body.style.overflow = 'hidden';
@@ -110,7 +97,7 @@
       try {
         console.log('[Reader] Fetching:', url);
 
-        const response = await fetch(
+        const response = await authFetch(
           `/.netlify/functions/extract-article?url=${encodeURIComponent(url)}`,
           { signal: activeController.signal },
         );
@@ -127,7 +114,7 @@
         document.getElementById('reader-time')!.textContent = article.readingTime
           ? `${article.readingTime} min read`
           : '';
-        document.getElementById('reader-body')!.innerHTML = article.content;
+        document.getElementById('reader-body')!.innerHTML = sanitizeArticleHtml(article.content);
         (document.getElementById('reader-original') as HTMLAnchorElement).href = url;
 
         success = true;

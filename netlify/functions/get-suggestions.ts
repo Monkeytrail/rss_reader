@@ -2,8 +2,11 @@ import type { Context } from '@netlify/functions';
 import { getDb, initSchema } from '../../src/lib/discovery/db';
 import type { SuggestionResponse } from '../../src/lib/discovery/types';
 import { errorMessage, jsonResponse } from '../../src/lib/httpResponse';
+import { getIdentityUser, unauthorizedResponse } from '../../src/lib/auth';
 
 export default async (req: Request, _context: Context) => {
+  if (!(await getIdentityUser(req))) return unauthorizedResponse();
+
   try {
     await initSchema();
     const db = getDb();
@@ -40,7 +43,7 @@ export default async (req: Request, _context: Context) => {
       categories: (row.categories as string) || '',
     }));
 
-    return jsonResponse(suggestions, 200, { 'Cache-Control': 'public, max-age=1800' });
+    return jsonResponse(suggestions, 200, { 'Cache-Control': 'private, max-age=1800' });
   } catch (error) {
     return jsonResponse({ error: 'Failed to fetch suggestions', message: errorMessage(error) }, 500);
   }

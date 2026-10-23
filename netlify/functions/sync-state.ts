@@ -1,8 +1,12 @@
 import type { Context } from '@netlify/functions';
 import { getDb, initSchema } from '../../src/lib/discovery/db';
 import { jsonResponse } from '../../src/lib/httpResponse';
+import { getIdentityUser, unauthorizedResponse } from '../../src/lib/auth';
 
 export default async (req: Request, _context: Context) => {
+  const user = await getIdentityUser(req);
+  if (!user) return unauthorizedResponse();
+
   if (req.method !== 'POST') {
     return new Response('Method not allowed', { status: 405 });
   }
@@ -11,12 +15,9 @@ export default async (req: Request, _context: Context) => {
     await initSchema();
     const db = getDb();
 
-    const body = await req.json();
-    const { userId, action, articleId } = body;
-
-    if (!userId) {
-      return jsonResponse({ error: 'userId required' }, 400);
-    }
+    const { action, articleId } = await req.json();
+    // Always use the verified Identity user, never an id from the request body.
+    const userId = user.id;
 
     if (action === 'pull') {
       const [readResult, bookmarkResult] = await Promise.all([
