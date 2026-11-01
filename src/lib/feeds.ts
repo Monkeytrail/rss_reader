@@ -187,30 +187,45 @@ export async function fetchAllFeeds(): Promise<Article[]> {
   if (cachedArticles) return cachedArticles;
 
   const sources = await getAllFeedSources();
+  const lastGoodBodies = await loadLastGoodBodies();
+  const freshBodies = new Map<string, string>();
   const articles: Article[] = [];
   cachedParsedFeeds = new Map();
 
   const results = await mapWithConcurrency(sources, FEED_CONCURRENCY, async (feed) => {
       try {
         const isYouTube = isYouTubeFeed(feed.url);
-        const feedResponse = await fetchWithRetry(
-          feed.url,
-          { headers: { 'User-Agent': isYouTube ? CHROME_UA : 'AstroRSSReader/1.0' } },
-          10000,
-          {
-            retries: isYouTube ? 4 : 2,
-            baseDelayMs: isYouTube ? 1000 : 500,
-            // YouTube's feed endpoint intermittently 404s on valid channels and
-            // recovers on retry, so don't give up on 404 the way we would elsewhere.
-            retryOn404: isYouTube,
-            onRetry: (attempt, error) => {
-              const msg = error instanceof Error ? error.message : String(error);
-              console.warn(`Retrying ${feed.title} (attempt ${attempt + 1}) after ${msg}`);
+        let feedText: string;
+        try {
+          const feedResponse = await fetchWithRetry(
+            feed.url,
+            { headers: { 'User-Agent': isYouTube ? CHROME_UA : 'AstroRSSReader/1.0' } },
+            10000,
+            {
+              retries: isYouTube ? 4 : 2,
+              baseDelayMs: isYouTube ? 1000 : 500,
+              // YouTube's feed endpoint intermittently 404s on valid channels and
+              // recovers on retry, so don't give up on 404 the way we would elsewhere.
+              retryOn404: isYouTube,
+              onRetry: (attempt, error) => {
+                const msg = error instanceof Error ? error.message : String(error);
+                console.warn(`Retrying ${feed.title} (attempt ${attempt + 1}) after ${msg}`);
+              },
             },
-          },
-        );
-        if (!feedResponse.ok) throw new Error(`HTTP ${feedResponse.status}`);
-        const feedText = await feedResponse.text();
+          );
+          if (!feedResponse.ok) throw new Error(`HTTP ${feedResponse.status}`);
+          feedText = await feedResponse.text();
+          if (isYouTube) freshBodies.set(feed.url, feedText);
+        } catch (error) {
+          // YouTube's feed endpoint goes down for whole windows (every feed 404s for
+          // longer than our retries span), so fall back to the last good copy.
+          const lastGood = lastGoodBodies.get(feed.url);
+          if (!lastGood) throw error;
+          const msg = error instanceof Error ? error.message : String(error);
+          console.warn(`Using last good copy of ${feed.title} after ${msg}`);
+          cachedFeedErrors.set(feed.url, `${msg} (showing last good copy)`);
+          feedText = lastGood;
+        }
         const parsed = await parser.parseString(feedText);
         cachedParsedFeeds!.set(feed.url, parsed);
         const feedArticles: Article[] = [];
@@ -283,9 +298,38 @@ export async function fetchAllFeeds(): Promise<Article[]> {
   // Record feed health snapshot to Turso (build-time only)
   if (typeof window === 'undefined') {
     await recordFeedHealthSnapshot(sources);
+    await saveLastGoodBodies(freshBodies);
   }
 
   return cachedArticles;
+}
+
+async function loadLastGoodBodies(): Promise<Map<string, string>> {
+  try {
+    const { getDb } = await import('./discovery/db');
+    const result = await getDb().execute(
+      `SELECT url, last_good_body FROM feeds WHERE hidden = 0 AND last_good_body IS NOT NULL`,
+    );
+    return new Map(result.rows.map((row) => [row.url as string, row.last_good_body as string]));
+  } catch (error) {
+    console.error('Failed to load last good feed copies:', error);
+    return new Map();
+  }
+}
+
+async function saveLastGoodBodies(bodies: Map<string, string>): Promise<void> {
+  if (bodies.size === 0) return;
+  try {
+    const { getDb } = await import('./discovery/db');
+    await getDb().batch(
+      [...bodies].map(([url, body]) => ({
+        sql: `UPDATE feeds SET last_good_body = ? WHERE url = ?`,
+        args: [body, url],
+      })),
+    );
+  } catch (error) {
+    console.error('Failed to save last good feed copies:', error);
+  }
 }
 
 function getLatestArticleDate(items: any[] | undefined): Date | null {

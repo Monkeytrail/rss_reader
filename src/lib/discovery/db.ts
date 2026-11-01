@@ -122,8 +122,8 @@ export async function initSchema(): Promise<void> {
     )`,
   ]);
 
-  // Add conditional-fetching columns (idempotent: ignores "duplicate column" errors)
-  const newColumns = ['etag', 'last_modified', 'last_fetched_at', 'last_fetch_status'];
+  // Add conditional-fetching and last-good-copy columns (idempotent: ignores "duplicate column" errors)
+  const newColumns = ['etag', 'last_modified', 'last_fetched_at', 'last_fetch_status', 'last_good_body'];
   for (const col of newColumns) {
     try {
       await db.execute(`ALTER TABLE feeds ADD COLUMN ${col} TEXT`);
