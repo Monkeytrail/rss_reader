@@ -1,6 +1,6 @@
 import { defineConfig } from 'astro/config';
 
 export default defineConfig({
-  site: 'https://reader.netlify.app',
+  site: 'https://pardoena.jeroenvanginneken.be',
   output: 'static',
 });
